@@ -51,55 +51,53 @@ const HOMOGLYPHS: Record<string, string> = Object.fromEntries([
   ...CYRILLIC_LOWERCASE,
 ]);
 
-const GREEK = /\p{Script=Greek}/u;
-const NON_GREEK_SCRIPT = /[\p{Script=Latin}\p{Script=Cyrillic}]/u;
+const GREEK = /[\p{Script=Greek}\u{1d6a8}-\u{1d7cb}\u00b5]/u;
+const OTHER = /[\p{Script=Latin}\p{Script=Cyrillic}]/u;
+/** Loose accents and characters that are there but not seen: they do not end a word. */
+const LOOSE = "[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060\\ufeff]";
+const GREEK_LETTER =
+  "(?:[\\u0370-\\u03ff\\u1f00-\\u1fff\\u00b5]|\\ud835[\\udea8-\\udfcb])";
+const OTHER_LETTER = "[A-Za-z\\u00c0-\\u024f\\u0400-\\u04ff]";
+/** A Greek letter right next to a Latin or Cyrillic one. */
+const TOUCH = new RegExp(
+  `${GREEK_LETTER}${LOOSE}*${OTHER_LETTER}|${OTHER_LETTER}${LOOSE}*${GREEK_LETTER}`
+);
+/**
+ * Runs of letters, not everything between two spaces: the Latin word in
+ * "NATO-Ρωσία" or "ταξί/TAXI" has to stay Latin, or typing it finds nothing.
+ */
+const RUN = /[\p{L}\p{M}\u00ad\u200b-\u200f\u2060\ufeff]+/gu;
 
 /**
- * Projects a single token onto Greek if, and only if, it looks like a Greek
- * word corrupted by look-alike characters. Returns `null` when the token
- * should be left exactly as it is.
- *
- * Four rules, in order:
- *
- * 1. **Gate on mixed script.** A token needs at least one Greek character and
- *    at least one Latin/Cyrillic character. Single-script tokens are never
- *    touched, which is what keeps `OK`, `TV`, `iPhone` and `HOTEL` safe.
- * 2. **All or nothing.** If any non-Greek character is missing from the table,
- *    fold nothing. `ΒΗΜΑGAZINO` is rejected because `G` is not a homoglyph,
- *    which is exactly the point.
- * 3. **Never destructive.** Callers treat the projection as an additional
- *    reading, so the original spelling still matches itself.
- * 4. **Run before lowercasing.** Case carries the signal: `Β`/`B` are
- *    homoglyphs but `β`/`b` are not, so `project("Bήτα")` folds while
- *    `project("bήτα")` correctly returns `null`.
+ * Projects one run of letters onto Greek if every foreign letter in it is a
+ * look-alike, or returns `null` when it should stay as it is. An accent on the
+ * foreign letter ("γιατρ\u00f3ς" with a Latin ó) is kept.
  */
 export function project(token: string): string | null {
-  if (!GREEK.test(token) || !NON_GREEK_SCRIPT.test(token)) {
-    return null; // rule 1
+  if (!GREEK.test(token) || !OTHER.test(token)) {
+    return null;
   }
   let out = "";
   for (const char of token) {
-    if (NON_GREEK_SCRIPT.test(char)) {
-      const mapped = HOMOGLYPHS[char];
-      if (mapped === undefined) {
-        return null; // rule 2
-      }
-      out += mapped;
-    } else {
+    if (!OTHER.test(char)) {
       out += char;
+      continue;
     }
+    const [base, ...marks] = char.normalize("NFD");
+    const mapped = HOMOGLYPHS[base];
+    const whole = mapped && (mapped + marks.join("")).normalize("NFC");
+    if (!whole || whole.length !== char.length) {
+      return null;
+    }
+    out += whole;
   }
   return out;
 }
 
-/**
- * Applies {@link project} to every whitespace-separated token of `s`, leaving
- * the tokens it rejects untouched. Offsets are preserved because the table is
- * one character in, one character out.
- */
+/** Applies {@link project} to every run of letters. The length never changes. */
 export function projectHomoglyphs(s: string): string {
-  if (!NON_GREEK_SCRIPT.test(s) || !GREEK.test(s)) {
+  if (!TOUCH.test(s)) {
     return s;
   }
-  return s.replace(/\S+/gu, (token) => project(token) ?? token);
+  return s.replace(RUN, (run) => project(run) ?? run);
 }

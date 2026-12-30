@@ -1,10 +1,11 @@
 import { toLetterform } from "./letterforms";
 import { buildPattern } from "./regex";
 import { project, projectHomoglyphs } from "./homoglyphs";
-import { toOptions, maxKeysOf } from "./options";
-import { DEFAULT_MAX_KEYS } from "./greeklish";
+import { toOptions } from "./options";
 import { foldGreek, foldGreekWithMap } from "./fold";
-import { greekCollator, greekMatches, trimAround } from "./search";
+import { greekMatches } from "./search";
+import { greekCollator } from "./sort";
+import { trimAround } from "./trim";
 import {
   getRegExp,
   getRegExpContent,
@@ -153,11 +154,6 @@ describe("options plumbing", () => {
     const options = { greeklish: true };
     expect(toOptions(options)).toBe(options);
   });
-
-  test("maxKeysOf falls back to the default", () => {
-    expect(maxKeysOf({})).toBe(DEFAULT_MAX_KEYS);
-    expect(maxKeysOf({ maxKeys: 8 })).toBe(8);
-  });
 });
 
 describe("argument validation", () => {
@@ -279,14 +275,11 @@ describe("coverage of the remaining branches", () => {
     expect(ranges).toEqual([{ start: 0, end: 6 }]);
   });
 
-  test("ranges sharing a start are ordered by their end", () => {
+  test("synonyms that start at the same place make one range", () => {
     const ranges = greekMatches("ιατρος", "ιατρ", {
       synonyms: [["ιατρ", "ιατρος"]],
     });
-    expect(ranges).toEqual([
-      { start: 0, end: 4 },
-      { start: 0, end: 6 },
-    ]);
+    expect(ranges).toEqual([{ start: 0, end: 6 }]);
   });
 
   test("a whitespace-only match produces no snippet", () => {
@@ -304,13 +297,21 @@ describe("public entry point", () => {
       "getRegExpContent",
       "greekCollator",
       "greekCompare",
+      "greekFilter",
+      "greekForms",
+      "greekFts5",
       "greekKey",
       "greekKeyWithMap",
       "greekMatches",
       "greekNormalize",
+      "greekParts",
+      "greekSame",
       "greekSearch",
+      "greekStore",
+      "greekStoredQuery",
       "greeklishKeys",
       "projectHomoglyphs",
+      "soundKey",
       "trimAround",
     ];
     expect(Object.keys(publicApi).sort()).toEqual(expected);

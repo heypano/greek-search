@@ -1,44 +1,48 @@
-import { DEFAULT_MAX_KEYS } from "./greeklish";
+import { FoldOptions } from "./fold";
 
-export interface SearchOptions {
-  /** Respect case. Default `false`. */
-  caseSensitive?: boolean;
-  /**
-   * Respect tonos and dialytika. Default `false`.
-   *
-   * Previously impossible to turn on: the old `caseSensitive` flag meant
-   * "respect case but still ignore accents", which is a combination nobody
-   * asked for. The two are orthogonal now.
-   */
-  accentSensitive?: boolean;
-  /** Match greeklish against Greek and vice versa. Default `false`. */
+export interface SearchOptions extends FoldOptions {
+  /** Also find Greek written in Latin letters, and the other way round. Default `false`. */
   greeklish?: boolean;
-  /** Fold Latin/Cyrillic look-alikes onto Greek. Default `true`. */
-  homoglyphs?: boolean;
-  /** Fold lunate sigma, symbol letterforms and maths Greek. Default `true`. */
-  letterforms?: boolean;
+  /** Also find other forms of a Greek noun, adjective or name: γιατρός, γιατροί, γιατρού. Default `false`. */
+  forms?: boolean;
+  /**
+   * With `greeklish`: from how many letters a query may match inside a word.
+   * Default `5`, at least `2`; `4` suits lists of names ("pita" in τυρόπιτα).
+   * Under 5 letters, a query that sounds as only 2 ("riou" is "ri") stays
+   * at the start of words.
+   * The stored index does not read it: there a key is found from its start only.
+   */
+  insideFrom?: number;
   /** Require the match to be a whole word. Default `false`. */
   wholeWord?: boolean;
+  /**
+   * Read the query as words: every one has to be in the text, in any order.
+   * Default `false`, which looks for the query as one phrase.
+   */
+  words?: boolean;
   /**
    * Groups of interchangeable terms, as plain data.
    *
    *     synonyms: [["γιατρός", "ιατρός"], ["ξενοδοχείο", "hotel"]]
    *
    * Every term is folded, so accent and case variants collapse on their own
-   * and there is no escaping burden on the caller. Prefer this over
-   * {@link SearchOptions.extraConversions}.
+   * and there is no escaping burden on the caller.
    */
   synonyms?: ReadonlyArray<readonly string[]>;
   /**
-   * Raw regular expression fragments spliced into the pattern.
+   * Raw regular expression fragments spliced into the pattern. With them,
+   * `words`, `forms` and `greeklish` are not applied.
    *
    * @deprecated Use {@link SearchOptions.synonyms}. These strings reach the
    * `RegExp` constructor unescaped, so `[".*"]` makes every query match
-   * everything. They are validated now, but the contract - a fragment that
-   * must also match its own literal alternatives - remains a sharp edge.
+   * everything.
    */
   extraConversions?: readonly string[];
-  /** Cap on greeklish query fan-out. Default 64, hard ceiling 200. */
+  /**
+   * Accepted and ignored.
+   *
+   * @deprecated There is nothing left to cap: leave it out.
+   */
   maxKeys?: number;
 }
 
@@ -62,8 +66,4 @@ export function toOptions(
     caseSensitive: caseSensitiveOrOptions ?? false,
     extraConversions: extraConversions ?? [],
   };
-}
-
-export function maxKeysOf(options: SearchOptions): number {
-  return options.maxKeys ?? DEFAULT_MAX_KEYS;
 }

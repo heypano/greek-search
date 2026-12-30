@@ -2,61 +2,60 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Read this before committing or pushing
+
+**A push to `main` or `development` publishes to npm by itself**, and on this repo **`feat` is a MAJOR release** and `fix`/`chore` are patches (`.releaserc.json`). There is no minor. `fix!:` or a `BREAKING CHANGE` note on a `fix` still gives only a patch. Work on another branch, and use `fix:` unless a major is meant.
+
 ## Project
 
-`@heypano/greek-search` is a small, zero-runtime-dependency npm package for searching **modern** Greek text: it ignores accents, final sigma, decomposed input and look-alike characters, and optionally matches greeklish.
-
-Polytonic/ancient Greek is explicitly out of scope. The only Greek Extended codepoints handled are the oxia forms, which `NFC` folds onto ordinary tonos for free.
+`@heypano/greek-search` is a zero-runtime-dependency npm package for searching **modern** Greek text: accents, case, final sigma, decomposed input, look-alike characters, greeklish, forms of nouns/adjectives/names, ranking, highlighting and stored indexes. Polytonic Greek and verb forms are out of scope.
 
 ## Commands
 
 ```bash
 npm test                       # jest (ts-jest) over src/**/*.test.ts
 npx jest src/fold.test.ts      # single test file
-npx jest -t "oxia"             # single test by name
-npm run typecheck              # tsc -p tsconfig.typecheck.json (noEmit, includes tests)
 npm run lint                   # typecheck (prelint) then eslint on src
-npm run lint-fix               # eslint --fix
 npm run build                  # lint (prebuild) then rollup -> dist CJS + ESM
+npm run sql                    # write greek.sql again after changing a table
 ```
 
-## Architecture
+## Structure
 
-`foldGreek` is the core primitive; everything else is built on it. The old approach - using each character class as both the search pattern and its own replacement, in a sequential `replace` loop - is gone from the search path, because it was re-entrant (a class inserted early was input to every class that ran after it) and because a character class is one-to-one and so cannot express `ου` to `u`.
+| File in `src/` | What |
+|---|---|
+| `fold.ts`, `homoglyphs.ts`, `letterforms.ts` | the fold everything compares, with the offset map |
+| `sound.ts` | one sound key per word for Greek and greeklish (an ordered table), the keyboard table |
+| `forms.ts` | rows of endings: the forms a word may have |
+| `match.ts` | terms of a query and their places in a folded text |
+| `search.ts`, `filter.ts`, `parts.ts`, `stored.ts`, `sort.ts` | the public functions |
+| `sql.ts` | writes `greek.sql` from the tables; not in the bundle |
+| `greeklish.ts`, `regex.ts`, `conversions.ts`, `trim.ts` | deprecated 2.x surface, same output as before |
+| `index.ts` | exports only |
 
-Pipeline, in order, all in `src/fold.ts`:
+Fold order: symbol letterforms and look-alikes (same length, on cased text, because `Β`/`B` look alike and `β`/`b` do not), then invisible characters, `NFD`, strip `U+0300-U+036F`, `NFC`, lowercase, `ς` to `σ`, runs of white space to one space. `foldWithPlaces` does it letter by letter and keeps both ends of every letter, so a place never cuts an accent.
 
-1. **Homoglyphs** (`src/homoglyphs.ts`) - script-gated projection of Latin/Cyrillic look-alikes onto Greek. Runs **first, on cased text**, because case carries the signal: `Β`/`B` are look-alikes, `β`/`b` are not. Length preserving, so it cannot disturb the offset map.
-2. **Letterforms** (`src/letterforms.ts`) - lunate sigma, symbol variants, maths Greek.
-3. **`NFC`** - folds oxia onto tonos via singleton canonical decompositions.
-4. **`NFD`, strip `U+0300-U+036F`, `NFC`** - removes tonos and dialytika. Stripping the whole range rather than relying on `NFC` is what repairs pre-10.3 Mac OS text, which encoded tonos as `U+030D`.
-5. **Lowercase** (unless `caseSensitive`), then `ς` to `σ` in both case modes.
+## Constraints that matter
 
-`foldGreekWithMap` returns the same fold plus a `map` with one more entry than the key, where `map[i]` is the source offset of `key[i]` and `map[key.length]` is the source length. The source range for a key slice `[i, j)` is exactly `[map[i], map[j])`, which is what lets `greekMatches` return offsets into the original accented text.
-
-`src/greeklish.ts` sits on top: Greek to key is a **function** (one reading), greeklish to key is a **relation** (the query fans out into a bounded candidate set, and the text resolves the ambiguity). The key alphabet is deliberately one character per sound (`8` theta, `y` psi, `c` tau-sigma, `j` tau-zeta); multi-character symbols leak across boundaries during substring search. All three transliteration conventions - phonetic, visual, keyboard - are supported together, because users mix them within one word.
-
-`src/search.ts` composes the maps and does the matching. `src/regex.ts` keeps the deprecated `getRegExp`/`getRegExpContent` working, rebuilt as a single pass so classes can no longer corrupt each other.
-
-## Non-obvious constraints
-
-- **Never normalize with `NFKC`.** `U+0384 GREEK TONOS` has the compatibility decomposition `<compat> 0020 0301`, so `NFKC` splits Greek ordinals in two: `"ΦΕΚ Α΄ 251"` becomes `"φεκ α  251"`. Ordinals saturate Greek legal and historical text. `src/letterforms.ts` gates on the codepoint *first* and only then applies `NFKC` to that single character, so it structurally cannot reach `U+0384`. There is a test asserting ordinals survive.
-- **Never derive the uppercase character classes with `toLocaleUpperCase()`.** Greek case mapping is not length preserving: `ΐ` and `ΰ` have no precomposed uppercase, so uppercasing decomposes them and leaks bare combining marks into the class. That, plus the re-entrant replace loop, is what made case-sensitive search silently return `false` for every query containing an uppercase iota. The uppercase classes in `src/conversions.ts` are written by hand.
-- **Do not use `confusables.txt` for homoglyphs.** Greek `σ` and `ο` share the prototype `o`, and Greek capital iota is confusable with the digit `1`.
-- **`\b` is ASCII only** and useless for Greek (`/\bαλλος\b/.test("αλλος")` is `false`). `wholeWord` checks `\p{L}\p{N}_` around the offsets instead.
-- `trimAround` walks offsets rather than wrapping the pattern in `(?:\S+\s*){0,N}`. That nested quantifier was a real ReDoS at the documented default `numWords`, with no attacker-supplied regex.
+- **Greeklish only joins a Greek word with a Latin one.** English with English and Greek with Greek are compared as written. 2.x broke this and "chat" found every "that".
+- **No regex with lookbehind as a literal.** Safari before 16.4 cannot parse it and the whole bundle would fail to load. The sound rules are strings, compiled on first use.
+- **The sound table runs in SQL too.** Keep every rule valid as a Postgres regular expression, then `npm run sql`; a test fails while `greek.sql` is behind. Changing a rule changes stored keys: every user has to build them again, so say it in the release.
+- **Places are in order and never overlap**; `greekSearch`, `greekMatches` and `greekFilter` agree. `random.test.ts` holds this.
+- **Never normalize with `NFKC`.** `U+0384 GREEK TONOS` decomposes to a space plus an accent, which splits ordinals (`Α΄`). `letterforms.ts` gates on the codepoint first.
+- **Never derive uppercase classes with `toLocaleUpperCase()`**: `ΐ` and `ΰ` have no precomposed capital.
+- **Do not use `confusables.txt`** for look-alikes: it merges `σ` with `ο`. A look-alike is folded per run of letters, so the Latin word in `NATO-Ρωσία` stays Latin.
+- **`\b` is ASCII only**; use `letterBefore`/`letterAt` from `words.ts`.
+- **No nested quantifiers in `trimAround`**: that was a real ReDoS.
+- No third-party word lists or private texts in the repo: made-up examples and short lists of our own.
 
 ## Testing
 
-Every Greek fixture in the original suite was the word `ΆλλοΣ`, which contains no iota, no upsilon, no NFD, no oxia, no digraph and no homoglyph - which is exactly how the uppercase-iota bug survived to production. `src/search.test.ts` now loops every letter and a word list through both case modes. Keep that habit: a new fold rule needs a fixture that the old fixtures could not have caught.
+Tests must run on Node 16 (CircleCI); the SQLite tests skip there. A new fold or table rule needs a fixture the old ones could not have caught. Numbers measured on outside data (greeklish recall, forms accuracy) are not reproducible from the repo: a change to `sound.ts` or `forms.ts` needs them measured again.
 
 ## Gotchas
 
-- `tsconfig.json` is the **build** config (emits declarations, `types: []` so jest globals never leak into published `.d.ts`). `tsconfig.typecheck.json` is `noEmit` and includes tests; jest and `npm run lint` both use it. Do not give `tsc` an `outDir` of `dist` again - a bare `tsc` used to overwrite the rollup bundle with unloadable ESM.
-- `lib` must stay at `ES2020` or later: `String.prototype.matchAll` is ES2020.
-- The rollup config mirrors every `dist/*.d.ts` to `.d.mts` and rewrites relative specifiers to add `.mjs`, because `.d.mts` is resolved with ESM rules where extensionless relative imports are an error.
-- `escape-string-regexp` is a **devDependency**: it is ESM only and gets inlined into both bundles, so consumers must never install it.
-
-## Releases
-
-CircleCI runs lint, test, build, then `npx semantic-release` on every push. Per `.releaserc.json` the rules are non-standard: **`feat` triggers a MAJOR bump**, while `fix` and `chore` are patches. Prefer `fix:` unless a major is genuinely intended. `main` is the release branch; `development` publishes prereleases.
+- `tsconfig.json` is the **build** config (`types: []` so jest globals never leak into published `.d.ts`; excludes tests and `sql.ts`). `tsconfig.typecheck.json` is `noEmit` and includes them. Do not run a bare `tsc` with `outDir: dist`.
+- `lib` must stay at `ES2020` or later (`String.prototype.matchAll`).
+- Rollup mirrors every `dist/*.d.ts` to `.d.mts` and adds `.mjs` to relative specifiers, because `.d.mts` is resolved with ESM rules.
+- `escape-string-regexp` is a **devDependency**: ESM only, inlined into both bundles.
+- CircleCI runs lint, test, build, then `npx semantic-release` on every push; `development` publishes prereleases. The version in `package.json` is set by the release.

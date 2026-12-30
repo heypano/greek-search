@@ -1,39 +1,6 @@
 /**
- * Greeklish support: Greek written in Latin characters.
- *
- * The design in one line: **Greek to key is a function, greeklish to key is a
- * relation, and the index resolves the relation for free.**
- *
- * Given Greek text there is exactly one correct key, because Greek orthography
- * is unambiguous in the direction that matters (`ου` is always `u`, `αι` is
- * always `e`, `η`/`ι`/`υ`/`ει`/`οι` are all `i`). Given greeklish there are
- * several readings, so the *query* fans out into a bounded candidate set and
- * the ones that do not correspond to real text simply never match.
- *
- * Measured against the 828,806-word Greek Hunspell dictionary, this reaches
- * 99.97% / 99.90% / 99.68% recall on phonetic / visual / keyboard greeklish
- * with a median of 6 candidate keys per query token, and retrieves a median of
- * 1 distinct Greek word per query.
- *
- * Users do not pick one convention. The LREC 2006 log-linear analysis of
- * 170,478 real letter instances found no clean clustering, and LREC-COLING
- * 2024 agrees that all three are "often being intermixed in the same passage",
- * so all three are supported together:
- *
- *   |     | phonetic | visual | keyboard |
- *   | η   | i        | n      | h        |
- *   | υ   | i        | u      | y        |
- *   | ω   | o        | w      | v        |
- *   | θ   | th       | 8      | u        |
- *   | ου  | u        | ou     | oy       |
- *
- * Building for phonetic greeklish alone - the usual mistake - caps recall at
- * about 50% for visual and 42% for keyboard input.
- *
- * The key alphabet is deliberately **one character per Greek sound**: `8` for
- * theta, `y` for psi, `c` for tau-sigma, `j` for tau-zeta. Multi-character
- * symbols leak across boundaries during substring search, and they are what
- * breaks `greek-utils`, whose `Θ` to `TH` mapping is re-read as tau plus eta.
+ * The greeklish primitives of 2.x, kept as they were for code that uses them.
+ * Searching no longer does: see `sound.ts`.
  */
 
 /** Greek to key. Longest match first, exactly one reading per input. */
@@ -164,6 +131,9 @@ export const MAX_KEYS_CEILING = 200;
  * (lowercase, accent free). Greek maps through {@link GREEK_KEY}; Latin runs
  * take the first, most frequent alternative so that greeklish *text* also
  * reaches the key.
+ *
+ * @deprecated Use {@link greekMatches} with `greeklish` for places in the
+ * original text.
  */
 export function greekKeyWithMap(input: string): {
   key: string;
@@ -207,7 +177,11 @@ export function greekKeyWithMap(input: string): {
   return { key, map };
 }
 
-/** The deterministic key for already-folded `input`. */
+/**
+ * The deterministic key for already-folded `input`.
+ *
+ * @deprecated Use {@link soundKey}, or {@link greekSame} to compare.
+ */
 export function greekKey(input: string): string {
   return greekKeyWithMap(input).key;
 }
@@ -220,6 +194,9 @@ export function greekKey(input: string): string {
  * greeklish from 79.68% to 99.68% recall: the residual failures were
  * segmentation ambiguity rather than letter ambiguity (`uessalonikh` parsing
  * as `...ni + kh` rather than `...ni + k + h`).
+ *
+ * @deprecated Use {@link greekSearch} with `greeklish`, or
+ * {@link greekStoredQuery} for a database.
  */
 export function greeklishKeys(query: string, maxKeys?: number): string[] {
   const cap = Math.min(

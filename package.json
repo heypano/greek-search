@@ -3,10 +3,11 @@
   "version": "2.0.10",
   "author": "Pano Papadatos <pano@heypano.com>",
   "license": "ISC",
-  "description": "Search greek text ignoring stresses",
+  "description": "Search modern Greek text: accents, greeklish, word forms, highlighting and stored indexes",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "greek.sql"
   ],
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -22,6 +23,7 @@
         "default": "./dist/index.js"
       }
     },
+    "./greek.sql": "./greek.sql",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -35,7 +37,8 @@
     "prelint": "npm run typecheck",
     "lint": "eslint src --ext .tsx,.ts",
     "lint-fix": "eslint src --ext .tsx,.ts --fix",
-    "test": "jest"
+    "test": "jest",
+    "sql": "UPDATE_SQL=1 jest src/sql.test.ts"
   },
   "repository": {
     "type": "git",
@@ -44,8 +47,11 @@
   "keywords": [
     "greek",
     "search",
-    "regular",
-    "expressions"
+    "greeklish",
+    "accents",
+    "highlight",
+    "filter",
+    "full-text"
   ],
   "bugs": {
     "url": "https://github.com/heypano/greek-search/issues"

@@ -1,4 +1,6 @@
-import { greekCompare, greekMatches, greekSearch, trimAround } from "./search";
+import { greekMatches, greekSearch } from "./search";
+import { greekCompare } from "./sort";
+import { trimAround } from "./trim";
 import { getRegExpContent } from "./index";
 
 const ALPHABET = "αβγδεζηθικλμνξοπρστυφχψω";

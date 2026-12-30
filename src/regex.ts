@@ -1,5 +1,7 @@
 import escapeStringRegexp from "escape-string-regexp";
 import { conversionByCharacter } from "./conversions";
+import { toOptionalString } from "./input";
+import { LegacyCaseSensitive, SearchOptions, toOptions } from "./options";
 
 /**
  * A slice of a pattern under construction. Segments produced by an
@@ -100,14 +102,7 @@ function expandCharacters(text: string): string {
   return out;
 }
 
-/**
- * Returns the content of a regular expression for the match text, ignoring
- * stresses and final ς.
- *
- * Prefer {@link greekSearch} or {@link greekMatches}: they fold both sides,
- * which additionally handles decomposed input, oxia, look-alike characters and
- * greeklish. This remains for callers that want the pattern itself.
- */
+/** The pattern for `match`: escaped, the fragments spliced in and, if asked, every letter with its accents. */
 export function buildPattern(
   match: string,
   extraConversions: readonly string[],
@@ -124,4 +119,59 @@ export function buildPattern(
       segment.frozen || !expand ? segment.text : expandCharacters(segment.text)
     )
     .join("");
+}
+
+function patternFor(
+  match: string | undefined | null,
+  caseSensitiveOrOptions?: LegacyCaseSensitive | SearchOptions,
+  extraConversions?: readonly string[] | null
+): { pattern: string; caseSensitive: boolean } {
+  const safeMatch = toOptionalString(match, "match");
+  const options = toOptions(caseSensitiveOrOptions, extraConversions);
+  const caseSensitive = options.caseSensitive ?? false;
+  const used = caseSensitive ? safeMatch : safeMatch.toLocaleLowerCase();
+  return {
+    pattern: buildPattern(used, options.extraConversions ?? [], true),
+    caseSensitive,
+  };
+}
+
+/**
+ * Returns the content of a regular expression for the match text, ignoring
+ * stresses and final ς.
+ *
+ * @deprecated Use {@link greekSearch}, {@link greekMatches} or
+ * {@link greekParts}. A character class cannot express `ου` to `u`, cannot be
+ * validated under the `u` flag, and does not see decomposed input at all.
+ */
+export function getRegExpContent(
+  match?: string | null,
+  caseSensitiveOrOptions?: LegacyCaseSensitive | SearchOptions,
+  extraConversions?: readonly string[] | null
+): string {
+  return patternFor(match, caseSensitiveOrOptions, extraConversions).pattern;
+}
+
+/**
+ * Returns a regular expression for the match text, ignoring stresses and final ς.
+ *
+ * The returned expression carries the `g` flag so it can be handed to
+ * `String.prototype.matchAll` and friends. That makes it **stateful**:
+ * `test` and `exec` advance `lastIndex`, so repeated boolean checks on one
+ * instance alternate between true and false.
+ *
+ * @deprecated Use {@link greekSearch} to ask and {@link greekMatches} for
+ * the places.
+ */
+export function getRegExp(
+  match?: string | null,
+  caseSensitiveOrOptions?: LegacyCaseSensitive | SearchOptions,
+  extraConversions?: readonly string[] | null
+): RegExp {
+  const { pattern, caseSensitive } = patternFor(
+    match,
+    caseSensitiveOrOptions,
+    extraConversions
+  );
+  return new RegExp(pattern, caseSensitive ? "g" : "gi");
 }

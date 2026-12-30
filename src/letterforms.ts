@@ -20,7 +20,7 @@
  */
 
 /** Standalone symbol letterforms: lunate sigma, script theta, micro sign, etc. */
-const SYMBOL_LETTERFORMS = new Set([
+export const SYMBOL_LETTERFORMS = new Set([
   0x00b5, // µ micro sign            -> μ
   0x03d0, // ϐ curled beta           -> β
   0x03d1, // ϑ script theta          -> θ
