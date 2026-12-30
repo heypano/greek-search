@@ -1,6 +1,6 @@
 {
   "name": "@heypano/greek-search",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "author": "Pano Papadatos <pano@heypano.com>",
   "license": "ISC",
   "description": "Search modern Greek text: accents, greeklish, word forms, highlighting and stored indexes",
