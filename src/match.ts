@@ -123,11 +123,13 @@ function matchWord(
   }
   // Short Greek words sound like the start of many English ones ("και", "center").
   const start = partial && (ask.script === "latin" || ask.text.length >= 4);
+  // "zzzz" sounds as one z, which starts, or is inside, far too many words.
+  const oneLetter = /^(.)\1+$/.test(ask.text);
   if (
     start &&
     (word.startsWith(typed)
       ? ask.text.length > 1
-      : starts.some((s) => key.startsWith(s)))
+      : !oneLetter && starts.some((s) => key.startsWith(s)))
   ) {
     return "greeklish";
   }
@@ -141,7 +143,8 @@ function matchWord(
   // "riou" sounds as "ri", which is inside everything: under 5 letters typed,
   // a hit inside a word also takes 3 sounds (2 if `insideFrom` asks for it).
   const enough =
-    ask.text.length >= 5 || asked.length >= Math.min(3, insideFrom);
+    !oneLetter &&
+    (ask.text.length >= 5 || asked.length >= Math.min(3, insideFrom));
   return start && enough && ask.text.length >= insideFrom && key.includes(asked)
     ? "inside"
     : undefined;

@@ -151,8 +151,9 @@ export function greekSame(
   const p = x.match(WORDS) ?? [];
   const q = y.match(WORDS) ?? [];
   return (
-    p.length > 0 &&
     p.length === q.length &&
+    // with every word as written, only the signs differ, as in -5 and 5
+    p.some((word, i) => word !== q[i]) &&
     p.every((word, i) => sameWord(word, q[i]))
   );
 }

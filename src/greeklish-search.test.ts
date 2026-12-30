@@ -106,6 +106,19 @@ test("a short Greek word meets only a whole Latin word", () => {
   expect(greekSearch("kerkyra", "και", g)).toBe(false);
 });
 
+test("nd is ντ and νδ", () => {
+  expect(greekSearch("Αλέξανδρος", "alexand", g)).toBe(true);
+  expect(greekSearch("syndesmos", "σύνδεσμος", g)).toBe(true);
+  expect(greekSearch("ραντεβού", "randevou", g)).toBe(true);
+});
+
+test("one letter again and again is not a start of every word with it", () => {
+  for (const query of ["zz", "zzzz", "zzzzzz"]) {
+    expect(greekSearch("Η ζάχαρη της Βραζιλίας", query, g)).toBe(false);
+  }
+  expect(greekSearch("ΚΚΕ", "kk", g)).toBe(true);
+});
+
 test("several words as a phrase", () => {
   expect(cut("Ο καλός γιατρός.", "kalos giatr")).toEqual([
     ["καλός γιατρός", "greeklish"],
@@ -131,5 +144,8 @@ test("greekSame", () => {
   expect(greekSame("Maria Papadopoulou", "Μαρία Παπαδοπούλου", g)).toBe(true);
   expect(greekSame("Maria", "Μαρία Παπαδοπούλου", g)).toBe(false);
   expect(greekSame("8", "θ", g)).toBe(false);
+  expect(greekSame("Alexandros", "Αλέξανδρος", g)).toBe(true);
+  expect(greekSame("-5", "5", g)).toBe(false);
+  expect(greekSame("C++", "C", g)).toBe(false);
   expect(greekSame(null, "")).toBe(true);
 });

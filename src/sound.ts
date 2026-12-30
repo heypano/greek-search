@@ -19,7 +19,7 @@ const GREEK_RULES: readonly Rule[] = [
   ["αι", "E"],
   ["[εου]ι", "I"],
   ["μπ", "V"],
-  ["ντ", "D"],
+  ["ν[τδ]", "D"], // greeklish has nd for both: rantevou, randevou, Alexandros
   ["γ[κγ]", "G"],
   ["τσ", "C"],
   ["τζ", "J"],
